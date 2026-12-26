@@ -1,0 +1,8 @@
+{
+  "name": "मेरा एग्ज़ाम क्विज़",
+  "short_name": "क्विज़ ऐप",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#1e40af"
+}
