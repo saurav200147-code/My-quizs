@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>मेरा क्विज़ ऐप</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1e40af">
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #1e293b; padding: 16px; }
+    .container { max-width: 600px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px; }
+    .header h2 { margin: 0; font-size: 1.2rem; color: #1e40af; }
+    .btn { background: #1e40af; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 0.95rem; font-weight: 600; }
+    .btn-outline { background: #e2e8f0; color: #1e293b; }
+    .status { display: flex; justify-content: space-between; font-size: 0.9rem; color: #475569; margin-bottom: 12px; font-weight: 600; }
+    .question { font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; line-height: 1.5; }
+    .option { display: block; width: 100%; text-align: left; padding: 12px 14px; margin-bottom: 10px; border: 2px solid #cbd5e1; border-radius: 10px; background: #fff; font-size: 1rem; cursor: pointer; transition: 0.2s; }
+    .option.correct { background: #dcfce7; border-color: #16a34a; color: #14532d; font-weight: 600; }
+    .option.wrong { background: #fee2e2; border-color: #dc2626; color: #7f1d1d; }
+    .explanation { background: #eff6ff; border-left: 4px solid #2563eb; padding: 12px; border-radius: 6px; margin-top: 12px; font-size: 0.95rem; display: none; }
+    .hidden { display: none; }
+    input, textarea, select { width: 100%; padding: 10px; margin: 6px 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <div class="header">
+    <h2>मेरा एग्ज़ाम क्विज़</h2>
+    <button class="btn btn-outline" onclick="toggleAdmin()">+ सवाल जोड़ें</button>
+  </div>
+
+  <!-- क्विज़ सेक्शन -->
+  <div id="quiz-box">
+    <div class="status">
+      <span id="q-count">सवाल 1 / 1</span>
+      <span id="score-box">स्कोर: 0</span>
+    </div>
+    <div class="question" id="q-text"></div>
+    <div id="options-box"></div>
+    <div class="explanation" id="exp-box"></div>
+    <div style="margin-top: 16px; text-align: right;">
+      <button class="btn hidden" id="next-btn" onclick="nextQuestion()">अगला सवाल →</button>
+    </div>
+  </div>
+
+  <!-- रिजल्ट सेक्शन -->
+  <div id="result-box" class="hidden" style="text-align:center; padding: 20px 0;">
+    <h2>क्विज़ पूरा हुआ!</h2>
+    <p id="final-score" style="font-size:1.3rem; font-weight:bold; color:#1e40af;"></p>
+    <button class="btn" onclick="restartQuiz()">दोबारा शुरू करें</button>
+  </div>
+
+  <!-- सवाल जोड़ने का सेक्शन -->
+  <div id="admin-box" class="hidden">
+    <h3>नया सवाल जोड़ें</h3>
+    <input id="in-q" placeholder="यहाँ सवाल लिखें">
+    <input id="in-a" placeholder="विकल्प A">
+    <input id="in-b" placeholder="विकल्प B">
+    <input id="in-c" placeholder="विकल्प C">
+    <input id="in-d" placeholder="विकल्प D">
+    <select id="in-ans">
+      <option value="0">सही उत्तर: विकल्प A</option>
+      <option value="1">सही उत्तर: विकल्प B</option>
+      <option value="2">सही उत्तर: विकल्प C</option>
+      <option value="3">सही उत्तर: विकल्प D</option>
+    </select>
+    <textarea id="in-exp" rows="2" placeholder="व्याख्या (Explanation)"></textarea>
+    <button class="btn" onclick="addSingleQuestion()">सवाल सेव करें</button>
+
+    <hr style="margin: 20px 0;">
+    <h3>एक साथ कई सवाल डालें (JSON पेस्ट करें)</h3>
+    <textarea id="bulk-json" rows="4" placeholder='[{"q":"सवाल?","o":["A","B","C","D"],"a":0,"e":"व्याख्या"}]'></textarea>
+    <button class="btn" onclick="importBulk()">सभी सवाल जोड़ें</button>
+    <button class="btn btn-outline" style="margin-left:8px;" onclick="resetAll()">डेटा रीसेट करें</button>
+  </div>
+</div>
+
+<script>
+  const defaultQuestions = [
+    {
+      q: "प्राथमिक चिकित्सा के 'A-B-C' नियम में 'C' का क्या अर्थ है?",
+      o: ["Control (नियंत्रण)", "Circulation (परिसंचरण)", "Compression (दबाव)", "Care (देखभाल)"],
+      a: 1,
+      e: "A = Airway (वायुमार्ग), B = Breathing (श्वास), और C = Circulation (रक्त परिसंचरण/नाड़ी) होता है।"
+    },
+    {
+      q: "5S प्रणाली के अंतर्गत 'सीटोन' (Seiton) का मुख्य सिद्धांत क्या है?",
+      o: ["अनावश्यक वस्तुएं हटाना", "हर चीज़ के लिए एक जगह और उसके स्थान पर सब कुछ", "नियमित सफाई करना", "अनुशासन बनाए रखना"],
+      a: 1,
+      e: "Seiton (Set in Order) का अर्थ कार्यस्थल पर हर वस्तु को व्यवस्थित और तय स्थान पर रखना है।"
+    }
+  ];
+
+  let questions = JSON.parse(localStorage.getItem("myQuizData")) || defaultQuestions;
+  let current = 0, score = 0, answered = false;
+
+  function loadQuestion() {
+    answered = false;
+    document.getElementById("next-btn").classList.add("hidden");
+    document.getElementById("exp-box").style.display = "none";
+    const item = questions[current];
+    document.getElementById("q-count").innerText = `सवाल ${current + 1} / ${questions.length}`;
+    document.getElementById("score-box").innerText = `स्कोर: ${score}`;
+    document.getElementById("q-text").innerText = item.q;
+    const box = document.getElementById("options-box");
+    box.innerHTML = "";
+    item.o.forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.className = "option";
+      btn.innerText = opt;
+      btn.onclick = () => checkAnswer(idx, btn);
+      box.appendChild(btn);
+    });
+  }
+
+  function checkAnswer(idx, btn) {
+    if (answered) return;
+    answered = true;
+    const item = questions[current];
+    const allBtns = document.querySelectorAll(".option");
+    if (idx === item.a) {
+      btn.classList.add("correct");
+      score++;
+    } else {
+      btn.classList.add("wrong");
+      allBtns[item.a].classList.add("correct");
+    }
+    document.getElementById("score-box").innerText = `स्कोर: ${score}`;
+    if (item.e) {
+      const exp = document.getElementById("exp-box");
+      exp.innerText = "व्याख्या: " + item.e;
+      exp.style.display = "block";
+    }
+    document.getElementById("next-btn").classList.remove("hidden");
+  }
+
+  function nextQuestion() {
+    current++;
+    if (current < questions.length) {
+      loadQuestion();
+    } else {
+      document.getElementById("quiz-box").classList.add("hidden");
+      document.getElementById("result-box").classList.remove("hidden");
+      document.getElementById("final-score").innerText = `आपका कुल स्कोर: ${score} / ${questions.length}`;
+    }
+  }
+
+  function restartQuiz() {
+    current = 0; score = 0;
+    document.getElementById("result-box").classList.add("hidden");
+    document.getElementById("quiz-box").classList.remove("hidden");
+    loadQuestion();
+  }
+
+  function toggleAdmin() {
+    document.getElementById("admin-box").classList.toggle("hidden");
+    document.getElementById("quiz-box").classList.toggle("hidden");
+    document.getElementById("result-box").classList.add("hidden");
+  }
+
+  function addSingleQuestion() {
+    const q = document.getElementById("in-q").value.trim();
+    const o = [
+      document.getElementById("in-a").value.trim(),
+      document.getElementById("in-b").value.trim(),
+      document.getElementById("in-c").value.trim(),
+      document.getElementById("in-d").value.trim()
+    ];
+    const a = parseInt(document.getElementById("in-ans").value);
+    const e = document.getElementById("in-exp").value.trim();
+    if (!q || o.some(x => !x)) return alert("कृपया सवाल और चारों विकल्प भरें!");
+    questions.push({ q, o, a, e });
+    localStorage.setItem("myQuizData", JSON.stringify(questions));
+    alert("सवाल जुड़ गया! कुल सवाल: " + questions.length);
+    document.getElementById("in-q").value = "";
+    ["in-a","in-b","in-c","in-d","in-exp"].forEach(id => document.getElementById(id).value = "");
+  }
+
+  function importBulk() {
+    try {
+      const data = JSON.parse(document.getElementById("bulk-json").value);
+      if (!Array.isArray(data)) throw new Error();
+      questions = questions.concat(data);
+      localStorage.setItem("myQuizData", JSON.stringify(questions));
+      alert(`${data.length} नए सवाल जुड़ गए! कुल सवाल: ${questions.length}`);
+      document.getElementById("bulk-json").value = "";
+      toggleAdmin();
+      restartQuiz();
+    } catch {
+      alert("JSON का फॉर्मेट गलत है। कृपया सही JSON पेस्ट करें।");
+    }
+  }
+
+  function resetAll() {
+    if (confirm("क्या आप जोड़े गए सभी सवाल हटाना चाहते हैं?")) {
+      localStorage.removeItem("myQuizData");
+      questions = [...defaultQuestions];
+      restartQuiz();
+      toggleAdmin();
+    }
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js");
+  }
+  loadQuestion();
+</script>
+</body>
+</html>
